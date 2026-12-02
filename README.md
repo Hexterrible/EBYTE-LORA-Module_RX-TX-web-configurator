@@ -2,7 +2,8 @@
 
 A web-based configurator for EBYTE E220 series LoRa modules, built on the **Web Serial API**.
 Runs directly in the browser (Chrome, Edge) with no installation or third-party software required.
-
+![Connection tab](et_lora_preview_url.png)
+![Monitor tab](et_lora_mon_url.png)
 ## Features
 - Full configuration of all E220 registers (address, channel, frequency, power, air data rate, etc.)
 - Module parameters can be configured in the `modules.js` file
