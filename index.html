@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>E220 Web Configurator</title>
+  <style>
+    /* ===== Тёмная тема ===== */
+    :root {
+      --bg: #1b1b24;
+      --panel: #24242f;
+      --panel2: #2b2b38;
+      --border: #3d3d4d;
+      --text: #e2e2ea;
+      --muted: #9a9aa8;
+      --accent-green: #2ecc71;
+      --accent-blue: #4a9eff;
+      --accent-orange: #f39c12;
+      --accent-cyan: #1abc9c;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, sans-serif;
+      max-width: 900px; margin: 16px auto; padding: 0 12px;
+    }
+    h1 small { color: var(--muted); font-weight: normal; }
+
+    select, input[type="number"], input[type="text"] {
+      background: var(--panel2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 4px; padding: 5px 8px;
+    }
+    select:focus, input:focus { outline: 1px solid var(--accent-blue); }
+
+    button {
+      background: var(--panel2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 5px;
+      padding: 7px 14px; margin: 3px; cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent-blue); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #log, #rxLog {
+      border-radius: 6px; font-family: monospace; font-size: 12px;
+      overflow-y: auto; padding: 8px;
+    }
+    #log { background: #14141b; color: #9cdcfe; height: 160px; }
+    #rxLog { background: #14141b; color: #b5e8b5; height: 140px; }
+
+    .status { padding: 5px 12px; border-radius: 4px; display: inline-block; }
+    .connected { background: #14532d; color: #86efac; }
+    .disconnected { background: #7f1d1d; color: #fca5a5; }
+
+    fieldset {
+      border: 1px solid var(--border); border-radius: 8px;
+      margin: 10px 0; background: var(--panel);
+    }
+    legend { color: var(--muted); padding: 0 6px; }
+    .row { display: flex; gap: 14px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+    .row label { min-width: 190px; }
+    .freq { color: var(--accent-green); font-weight: bold; }
+    .warn { color: #f87171; }
+
+    table { border-collapse: collapse; font-size: 13px; }
+    td, th { border: 1px solid var(--border); padding: 4px 10px; text-align: left; }
+    th { color: var(--muted); background: var(--panel2); }
+
+    /* ===== Вкладки ===== */
+    #tabs { display: flex; gap: 4px; margin: 14px 0 0; }
+    .tab {
+      border-radius: 6px 6px 0 0;
+      border-bottom: none;
+      padding: 9px 20px;
+      font-size: 14px;
+      opacity: 0.65;
+    }
+    .tab:hover { opacity: 1; }
+    /* У каждого таба — свой цвет при активации */
+    .tab[data-tab="connect"].active {
+      background: var(--panel); color: var(--accent-blue);
+      border-top: 3px solid var(--accent-blue); opacity: 1;
+    }
+    .tab[data-tab="basic"].active {
+      background: var(--panel); color: var(--accent-green);
+      border-top: 3px solid var(--accent-green); opacity: 1;
+    }
+    .tab[data-tab="advanced"].active {
+      background: var(--panel); color: var(--accent-orange);
+      border-top: 3px solid var(--accent-orange); opacity: 1;
+    }
+    .tab[data-tab="monitor"].active {
+      background: var(--panel); color: var(--accent-cyan);
+      border-top: 3px solid var(--accent-cyan); opacity: 1;
+    }
+    .tabpanel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0 0 8px 8px;
+      padding: 4px 12px 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>E220 Web Configurator <small>v0.7 dark</small></h1>
+
+  <p>
+    <label data-i18n="lblUiLang">Язык интерфейса:</label>
+    <select id="langSelect">
+      <option value="ru">Русский</option>
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+    </select>
+  </p>
+
+  <!-- ======== ВКЛАДКИ ======== -->
+  <div id="tabs">
+    <button class="tab active" data-tab="connect" data-i18n="tabConnect">Подключение</button>
+    <button class="tab" data-tab="basic" data-i18n="tabBasic">Основные</button>
+    <button class="tab" data-tab="advanced" data-i18n="tabAdvanced">Дополнительно</button>
+    <button class="tab" data-tab="monitor" data-i18n="tabMonitor">Монитор</button>
+  </div>
+
+  <!-- ======== ВКЛАДКА: ПОДКЛЮЧЕНИЕ ======== -->
+  <div id="tab-connect" class="tabpanel">
+    <fieldset>
+      <legend data-i18n="legendConnect">Подключение</legend>
+      <div class="row">
+        <label data-i18n="lblModule">Модуль:</label>
+        <select id="moduleSelect" style="min-width:280px;"></select>
+        <span id="moduleInfo" style="color:var(--muted);"></span>
+      </div>
+      <div class="row">
+        <label data-i18n="lblPortSpeed">Скорость порта:</label>
+        <select id="baud"></select>
+        <span id="status" class="status disconnected" data-i18n="stOff">Не подключено</span>
+      </div>
+      <button id="connectBtn" data-i18n="btnConnect">Подключить</button>
+    </fieldset>
+    <p class="warn" data-i18n="hintConfig">Перед «Записать» и «Прочитать»: M0=M1=HIGH (режим конфигурации). Перед «Отправить» и «Прослушка»: M0=M1=LOW (нормальный режим).</p>
+  </div>
+
+  <!-- ======== ВКЛАДКА: ОСНОВНЫЕ ======== -->
+  <div id="tab-basic" class="tabpanel" style="display:none;">
+    <fieldset>
+      <legend data-i18n="legendBasic">Основные параметры</legend>
+      <div class="row">
+        <label data-i18n="lblAddress">Адрес (0–65535):</label>
+        <input type="number" id="address" min="0" max="65535" value="0">
+        <span id="addressHex" style="color:var(--muted);">0x0000</span>
+      </div>
+      <div class="row">
+        <label><span data-i18n="lblChannel">Канал:</span> (0–<span id="chMax">83</span>):</label>
+        <input type="number" id="channel" min="0" max="83" value="23">
+        <span class="freq" id="freqLabel">433.125 MHz</span>
+      </div>
+      <div class="row">
+        <label data-i18n="lblUartSpeed">Скорость UART:</label>
+        <select id="uartBaud"></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblParity">Чётность:</label>
+        <select id="parity"></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblAirRate">Air Data Rate:</label>
+        <select id="airRate"></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblPower">Мощность:</label>
+        <select id="power"></select>
+      </div>
+    </fieldset>
+    <button id="readBtn" data-i18n="btnRead">Прочитать из модуля</button>
+    <button id="writeBtn" data-i18n="btnWrite">Записать в модуль</button>
+    <button id="factoryBtn" class="warn" data-i18n="btnFactory">Сброс к заводским</button>
+    <button id="saveCfgBtn" data-i18n="btnSaveCfg">Сохранить конфиг</button>
+    <button id="loadCfgBtn" data-i18n="btnLoadCfg">Загрузить конфиг</button>
+  </div>
+
+  <!-- ======== ВКЛАДКА: ДОПОЛНИТЕЛЬНО ======== -->
+  <div id="tab-advanced" class="tabpanel" style="display:none;">
+    <fieldset>
+      <legend data-i18n="legendAdvanced">Дополнительные параметры</legend>
+      <div class="row">
+        <label data-i18n="lblMode">Режим передачи:</label>
+        <select id="fixedTrans">
+          <option value="0" data-i18n="optTransparent">Прозрачный (Transparent)</option>
+          <option value="1" data-i18n="optFixed">Фиксированный (Fixed)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblPacket">Размер пакета:</label>
+        <select id="packet"></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblLbt">LBT (Listen Before Talk):</label>
+        <select id="lbt"><option value="0" data-i18n="off">Выкл</option><option value="1" data-i18n="on">Вкл</option></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblNoise">Ambient Noise RSSI:</label>
+        <select id="erssi"><option value="0" data-i18n="off">Выкл</option><option value="1" data-i18n="on">Вкл</option></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblDataRssi">RSSI-байт в приёме:</label>
+        <select id="drssi"><option value="0" data-i18n="off">Выкл</option><option value="1" data-i18n="on">Вкл</option></select>
+      </div>
+      <div class="row">
+        <label data-i18n="lblWor">WOR cycle (Wake-up):</label>
+        <select id="wakeTime"></select>
+      </div>
+    </fieldset>
+  </div>
+
+  <!-- ======== ВКЛАДКА: МОНИТОР ======== -->
+  <div id="tab-monitor" class="tabpanel" style="display:none;">
+    <fieldset>
+      <legend data-i18n="legendParams">Параметры модуля (после чтения)</legend>
+      <div id="paramTable"></div>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="legendTest">Тест передачи и прослушка (нужен NORMAL режим: M0=M1=LOW)</legend>
+      <div class="row">
+        <label data-i18n="lblChannel">Данные:</label>
+        <input type="text" id="txData" value="Hello LoRa!" style="flex:1;">
+        <button id="sendBtn" data-i18n="btnSend">Отправить</button>
+        <button id="listenBtn" data-i18n="btnListenStart">Прослушка эфира</button>
+      </div>
+      <p style="color:var(--muted);" data-i18n="monitorHint">Прослушка работает в нормальном режиме (M0=M1=LOW). Если включён «RSSI-байт в приёме», первый байт пакета — уровень сигнала, он показывается отдельно.</p>
+      <div id="rxLog"></div>
+    </fieldset>
+  </div>
+
+  <h3 data-i18n="legendLog">Лог</h3>
+  <div id="log"></div>
+
+  <script src="modules.js"></script>
+  <script src="registers.js"></script>
+  <script src="protocol.js"></script>
+  <script src="i18n.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
